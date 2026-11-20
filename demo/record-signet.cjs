@@ -18,7 +18,7 @@ const USER = JSON.parse(fs.readFileSync(process.env.SIGNET_USER, 'utf8'));
 const SPEND = process.env.SPEND;
 const OUT = __dirname;
 const W = 1440, H = 900;
-const IN_SATS = 12000, OUT_SATS = 10000;
+const IN_SATS = 12000, OUT_SATS = 10000, CURVE_SATS = 150000;
 
 const log = (...a) => console.error(new Date().toISOString().slice(11, 19), ...a);
 
@@ -211,13 +211,23 @@ const confirmed = async (txid) => {
   await show(section('Get a quote'), 1000);
   await caption('Swap out', 'Now the reverse: Tachi coins → bitcoin.');
   await page.selectOption('#side', 'out');
+  // Show the deadline discount on a big exit (curve only, no swap): small
+  // swaps sit at the fee floor at every deadline.
+  await point('#amount');
+  await page.fill('#amount', String(CURVE_SATS));
+  await page.evaluate('refreshCurve()');
+  await waitFor('document.getElementById("curve").querySelector("table")', 60000);
+  const pts = await page.evaluate(`j("/v1/price-curve?side=out&amount_sats=${CURVE_SATS}").then(r => r[0])`);
+  const first = pts.points[0].fee_sats, last = pts.points[pts.points.length - 1].fee_sats;
+  await show('#curve', 900);
+  await caption('Deadlines', `Waiting longer is cheaper: on a ${CURVE_SATS.toLocaleString('en')}-sat exit, ${pts.lp_id} charges ${first.toLocaleString('en')} sats now but ${last.toLocaleString('en')} with a 1008-block deadline (${Math.round((1 - last / first) * 100)}% off), because it can batch.`);
+  await highlight('#curve', 7000);
+  await show(section('Get a quote'), 900);
+  await caption('Swap out', `Back to a ${OUT_SATS.toLocaleString('en')}-sat exit with deadline now. I accept the best quote, and the desk locks its bitcoin before I send anything.`);
   await page.fill('#amount', String(OUT_SATS));
   await pause(800);
   await click('#btnQuote');
   await waitFor('document.getElementById("quoteBox").innerText.includes("Signed")', 60000);
-  await show('#curve', 900);
-  await caption('Deadlines', 'Fee by deadline: later is cheaper on big exits; this small swap is already at the floor.');
-  await highlight('#curve', 5000);
   await click('#btnOpen');
   await waitFor(swapIs('swap.l1_lock_txid'), 3 * 60 * 1000);
   const lockTxid = await page.evaluate('swap.l1_lock_txid');
