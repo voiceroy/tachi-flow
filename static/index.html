@@ -286,18 +286,20 @@
 
     <aside>
       <section class="idcard">
-        <h2>Your demo identity</h2>
-        <p class="hint">Saved in this browser. Tachi coins from your swaps land on this Tachi key.</p>
+        <h2>Your identity</h2>
+        <p class="hint" id="idSource">Saved in this browser. Tachi coins from your swaps land on this Tachi key.</p>
         <dl class="kv">
           <dt>Tachi key</dt><dd><span id="showTachi">—</span></dd>
           <dt>Bitcoin</dt><dd><span id="showL1">—</span></dd>
           <dt>Balance</dt><dd><strong id="showBal">—</strong></dd>
         </dl>
         <div class="btns" style="margin-top:.9rem">
+          <button id="btnWallet">Connect TAURUS Vault</button>
           <button class="ghost" data-copy="showTachi">Copy Tachi key</button>
           <button class="ghost" data-copy="showL1">Copy address</button>
           <button id="btnKeys" class="ghost">New keys</button>
         </div>
+        <p class="hint" id="walletHint"></p>
       </section>
       <section>
         <h2>How it works</h2>
@@ -399,7 +401,7 @@
     async function refreshBalance() {
       if (!tachi || !keys) return;
       try {
-        const b = await tachi.getBalance(keys.tachi_xonly_hex);
+        const b = await tachi.getBalance(receiveTachi());
         $("showBal").textContent = sats(b.balance_sat);
       } catch (e) {
         $("showBal").textContent = "unavailable (" + e.message.slice(0, 60) + ")";
@@ -491,7 +493,8 @@
     }
     function mine(s) {
       return keys && (s.user_tachi_address === keys.tachi_xonly_hex || s.user_pubkey_hex === keys.pubkey_hex ||
-        (keys.l1_address && s.user_l1_address === keys.l1_address));
+        (keys.l1_address && s.user_l1_address === keys.l1_address) ||
+        (wallet && (s.user_tachi_address === wallet.tachi || s.user_l1_address === wallet.address)));
     }
 
     function api(url) { return net && url.startsWith("/v1/") ? "/" + net + url : url; }
@@ -503,18 +506,72 @@
       return t;
     }
 
-    function applyKeys(k) {
-      keys = k;
-      localStorage.setItem(KEYS, JSON.stringify(k));
-      $("tachiDest").value = k.tachi_xonly_hex;
-      $("refundPk").value = k.pubkey_hex;
-      $("l1Dest").value = k.l1_address || "";
-      $("showTachi").textContent = k.tachi_xonly_hex;
-      $("showL1").textContent = k.l1_address || "(click New keys)";
+    // TAURUS Vault (window.tachi, injected by the extension) only supplies the
+    // receiving addresses. Version 1.2.5 cannot sign the bitcoin claim or
+    // refund (signPsbt is not wired) nor spend plain VTXOs, so the demo key
+    // stays the signing key and the refund pubkey.
+    const TAURUS_URL = "https://chromewebstore.google.com/detail/taurus-vault/jelaccmjgipfegedpbdlgmmhikjhmnlo";
+    let wallet = null;
+    function receiveTachi() { return wallet ? wallet.tachi : keys && keys.tachi_xonly_hex; }
+
+    function fillDest() {
+      if (!keys) return;
+      const tachiKey = receiveTachi();
+      const l1 = wallet ? wallet.address : keys.l1_address || "";
+      $("tachiDest").value = tachiKey;
+      $("l1Dest").value = l1;
+      $("showTachi").textContent = tachiKey;
+      $("showL1").textContent = l1 || "(click New keys)";
+      $("btnWallet").textContent = wallet ? "Disconnect TAURUS Vault" : "Connect TAURUS Vault";
+      $("btnWallet").className = wallet ? "ghost" : "";
+      $("btnKeys").hidden = !!wallet;
+      $("idSource").textContent = wallet
+        ? "Receiving to your TAURUS Vault. A demo key saved in this browser still signs payments, claims and refunds."
+        : "Demo keys saved in this browser. Connect TAURUS Vault to receive to your own wallet.";
       refreshBalance();
     }
 
+    function applyKeys(k) {
+      keys = k;
+      localStorage.setItem(KEYS, JSON.stringify(k));
+      $("refundPk").value = k.pubkey_hex;
+      fillDest();
+    }
+
+    async function connectWallet() {
+      const out = $("walletHint");
+      if (wallet) {
+        wallet = null;
+        try { localStorage.removeItem(KEYS + ":wallet"); } catch {}
+        out.textContent = "";
+        fillDest();
+        return;
+      }
+      if (!window.tachi || !window.tachi.isTachi) {
+        out.innerHTML = `TAURUS Vault isn’t installed in this browser. <a href="${TAURUS_URL}" target="_blank" rel="noopener">Get the extension</a>, then reload this page.`;
+        return;
+      }
+      out.textContent = "Approve the connection in TAURUS Vault…";
+      try {
+        await window.tachi.connect();
+        const info = await window.tachi.getAccountInfo();
+        const chain = net || metaNet;
+        if (chain && info.network !== chain)
+          throw new Error(`TAURUS Vault is on ${info.network}; switch it to ${chain} and connect again.`);
+        const pk = String(info.publicKeyHex || "").toLowerCase();
+        if (!/^(0[23])?[0-9a-f]{64}$/.test(pk) || !info.address) throw new Error("TAURUS Vault returned no usable key or address.");
+        wallet = { tachi: pk.length === 66 ? pk.slice(2) : pk, address: info.address, network: info.network };
+        try { localStorage.setItem(KEYS + ":wallet", JSON.stringify(wallet)); } catch {}
+        out.textContent = "";
+        fillDest();
+      } catch (e) {
+        out.innerHTML = `<span class="warn">${esc(e.message || "Connection refused")}</span>`;
+      }
+    }
+    $("btnWallet").onclick = connectWallet;
+
     async function ensureKeys() {
+      try { wallet = JSON.parse(localStorage.getItem(KEYS + ":wallet") || "null"); } catch { wallet = null; }
       try {
         const saved = JSON.parse(localStorage.getItem(KEYS) || "null");
         if (saved && saved.tachi_xonly_hex && saved.pubkey_hex) {
