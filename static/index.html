@@ -135,6 +135,45 @@
     .toast { background: var(--panel); border: 1px solid var(--line-red); border-left: 2px solid var(--accent); border-radius: 0; padding: .7rem .9rem; font-size: .9rem; box-shadow: 0 10px 28px -10px #d9000066; }
     .toast strong { display: block; margin-bottom: .2rem; font-family: var(--font-display); font-weight: 600; }
     .toast button { float: right; margin: 0 0 0 .5rem; padding: 0 .4rem; background: transparent; border: 0; color: var(--muted); }
+    [hidden] { display: none !important; }
+    nav.tabs { max-width: 1180px; margin: .6rem auto 0; padding: 0 1.5rem; display: flex; flex-wrap: wrap; }
+    nav.tabs button {
+      margin: 0; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--dim);
+      padding: .8rem 1.1rem; font-family: var(--font-mono); font-size: .74rem; font-weight: 400; text-transform: uppercase; letter-spacing: .12em;
+    }
+    nav.tabs button:hover:not(:disabled) { background: transparent; color: var(--text); border-color: transparent; }
+    nav.tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+    main { border-top: 1px solid var(--line); }
+    .flow { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1rem; margin-top: 1rem; align-items: start; }
+    .flow aside section:first-child { margin-top: 0; }
+    @media (max-width: 960px) { .flow { grid-template-columns: 1fr; } }
+    ol.stepper { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 1rem; padding: 0; border: 1px solid var(--line); }
+    ol.stepper li {
+      padding: .7rem .9rem; border-right: 1px solid var(--line); border-top: 2px solid transparent;
+      font-family: var(--font-mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .1em; color: var(--dim);
+    }
+    ol.stepper li:last-child { border-right: 0; }
+    ol.stepper li b { display: block; font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; letter-spacing: 0; }
+    ol.stepper li.on { color: var(--text); border-top-color: var(--accent); background: var(--panel); }
+    ol.stepper li.on b { color: var(--accent); }
+    ol.stepper li.done { color: var(--muted); }
+    section.step { margin-top: 0; }
+    section.step h2 { margin-bottom: .3rem; }
+    h3 { font-family: var(--font-display); font-size: 1.45rem; font-weight: 600; margin: 0 0 1rem; }
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-bottom: .4rem; }
+    @media (max-width: 600px) { .choices { grid-template-columns: 1fr; } }
+    button.choice {
+      margin: 0; text-align: left; padding: 1rem 1.1rem; background: var(--panel-2); color: var(--text);
+      border: 1px solid var(--line-strong); font-family: var(--font-body); font-weight: 400; letter-spacing: 0;
+    }
+    button.choice:hover:not(:disabled) { background: var(--panel-2); border-color: var(--accent); }
+    button.choice.on { background: #d9000014; border-color: var(--accent); }
+    button.choice b { display: block; font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; margin-bottom: .25rem; }
+    button.choice span { color: var(--muted); font-size: .88rem; }
+    details.more { margin-top: 1rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+    details.more summary { cursor: pointer; color: var(--muted); font-size: .88rem; }
+    .step .btns { margin-top: 1.1rem; }
+    .lead { font-size: 1rem; margin: 0 0 .4rem; }
     footer {
       max-width: 1180px; margin: 0 auto; padding: 1.5rem 1.5rem 2.5rem;
       border-top: 1px solid var(--line);
@@ -153,32 +192,127 @@
     <div class="net" id="netSwitch" hidden></div>
     <p class="hint" id="meta">loading…</p>
   </header>
+  <nav class="tabs" id="tabs">
+    <button data-view="swap" class="on">Swap</button>
+    <button data-view="desks">Desks</button>
+    <button data-view="activity">Activity</button>
+    <button data-view="tools">More tools</button>
+  </nav>
   <main>
-    <div class="grid2">
-    <section>
-      <h2>How to demo</h2>
-      <ol class="steps">
-        <li>Keep your demo identity (saved in this browser).</li>
-        <li>Quote inbound, accept, <strong>Fund with faucet</strong> (do not paste the lock into the faucet site).</li>
-        <li>Wait until <em>claimed</em>. That skipped a ~1008-block TAURUS vault exit.</li>
-        <li>Optional reverse: quote outbound. The desk locks bitcoin first; then <strong>Send my Tachi coins</strong> and you claim the lock.</li>
+    <div class="view" id="view-swap">
+    <div class="flow">
+    <div class="flowmain">
+      <ol class="stepper" id="stepper">
+        <li data-step="1"><b>01</b>Amount</li>
+        <li data-step="2"><b>02</b>Choose a desk</li>
+        <li data-step="3"><b>03</b>Pay</li>
+        <li data-step="4"><b>04</b>Done</li>
       </ol>
-    </section>
-    <section class="idcard">
-      <h2>Your demo identity</h2>
-      <p class="hint">Same keys after refresh. Tachi coins from inbound swaps land on this Tachi key.</p>
-      <dl class="kv">
-        <dt>Tachi key</dt><dd><span id="showTachi">—</span></dd>
-        <dt>Bitcoin address</dt><dd><span id="showL1">—</span></dd>
-        <dt>Tachi balance</dt><dd><strong id="showBal">—</strong> <span class="hint">via Tachi’s SDK</span></dd>
-      </dl>
-      <div class="btns" style="margin-top:.9rem">
-        <button class="ghost" data-copy="showTachi">Copy Tachi key</button>
-        <button class="ghost" data-copy="showL1">Copy address</button>
-        <button id="btnKeys" class="ghost">New keys</button>
-      </div>
-    </section>
+
+      <section class="step" data-step="1">
+        <h2>Step 01</h2>
+        <h3>What do you want to swap?</h3>
+        <div class="choices">
+          <button type="button" class="choice on" data-side="in"><b>Bitcoin → Tachi</b><span>Pay on-chain bitcoin, receive Tachi coins (VTXOs).</span></button>
+          <button type="button" class="choice" data-side="out"><b>Tachi → Bitcoin</b><span>Send Tachi coins, receive on-chain bitcoin without a week-long vault exit.</span></button>
+        </div>
+        <select id="side" hidden>
+          <option value="in">I have bitcoin, I want Tachi coins</option>
+          <option value="out">I have Tachi coins, I want bitcoin</option>
+        </select>
+        <label>Amount (sats)</label>
+        <input id="amount" type="number" value="20000" min="10000" />
+        <div id="deadlineWrap" hidden>
+          <label>When must the desk lock your bitcoin? Later is cheaper.</label>
+          <select id="deadline">
+            <option value="0">Now</option>
+            <option value="6">Within 6 blocks (~1 hour)</option>
+            <option value="36">Within 36 blocks (~6 hours)</option>
+            <option value="144">Within 144 blocks (~1 day)</option>
+            <option value="432">Within 432 blocks (~3 days)</option>
+            <option value="1008">Within 1008 blocks (vault-exit pace)</option>
+          </select>
+        </div>
+        <details class="more">
+          <summary>Addresses and price options</summary>
+          <label>Your Tachi key (receives Tachi coins)</label>
+          <input id="tachiDest" placeholder="filled from identity" />
+          <label>Refund pubkey (gets your bitcoin back if a swap fails)</label>
+          <input id="refundPk" />
+          <label>Your bitcoin address (receives bitcoin)</label>
+          <input id="l1Dest" placeholder="filled from identity" />
+          <label>Keep the price firm for</label>
+          <select id="ttl">
+            <option value="60">1 minute (cheapest)</option>
+            <option value="600" selected>10 minutes</option>
+            <option value="3600">1 hour</option>
+          </select>
+        </details>
+        <div class="btns"><button id="btnQuote">Get quotes from every desk →</button></div>
+        <p class="hint" id="quoteErr"></p>
+      </section>
+
+      <section class="step" data-step="2" hidden>
+        <h2>Step 02</h2>
+        <h3>Choose a desk</h3>
+        <p class="hint">Every desk that can fill sent a firm, signed quote, cheapest first. The others are released when you accept.</p>
+        <div id="quoteBox" class="hint"></div>
+        <div id="curve" class="hint"></div>
+        <div class="btns">
+          <button id="btnBack" class="ghost">← Change amount</button>
+          <button id="btnOpen">Accept quote →</button>
+        </div>
+        <p class="hint" id="openErr"></p>
+      </section>
+
+      <section class="step" data-step="3" hidden>
+        <h2 id="payStep">Step 03</h2>
+        <h3 id="payTitle">Pay</h3>
+        <p class="lead" id="swapHint"></p>
+        <div id="fundTxidWrap">
+          <label>Faucet txid (only if the faucet needs your browser)</label>
+          <input id="fundTxid" placeholder="txid that paid the fund address" />
+        </div>
+        <div class="btns">
+          <button id="btnFund">Fund with faucet</button>
+          <button id="btnPayOut">Send my Tachi coins</button>
+          <button id="btnNew" hidden>Start a new swap →</button>
+          <button id="btnSync" class="ghost">Check if paid</button>
+          <button id="btnRefund" class="ghost">Refund / cancel</button>
+        </div>
+        <div id="status"></div>
+      </section>
     </div>
+
+    <aside>
+      <section class="idcard">
+        <h2>Your demo identity</h2>
+        <p class="hint">Saved in this browser. Tachi coins from your swaps land on this Tachi key.</p>
+        <dl class="kv">
+          <dt>Tachi key</dt><dd><span id="showTachi">—</span></dd>
+          <dt>Bitcoin</dt><dd><span id="showL1">—</span></dd>
+          <dt>Balance</dt><dd><strong id="showBal">—</strong></dd>
+        </dl>
+        <div class="btns" style="margin-top:.9rem">
+          <button class="ghost" data-copy="showTachi">Copy Tachi key</button>
+          <button class="ghost" data-copy="showL1">Copy address</button>
+          <button id="btnKeys" class="ghost">New keys</button>
+        </div>
+      </section>
+      <section>
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li>Pick a direction and an amount.</li>
+          <li>Desks compete with signed quotes; take the cheapest.</li>
+          <li>Bitcoin side: fund the lock from the faucet. Tachi side: the desk locks bitcoin first, then you send Tachi coins.</li>
+          <li>Settled in minutes, instead of a ~1008-block TAURUS vault exit.</li>
+        </ol>
+      </section>
+    </aside>
+    </div>
+    </div>
+
+    <div class="view" id="view-desks" hidden>
     <section>
       <h2>Marketplace</h2>
       <p class="hint">Desk float vs a TAURUS vault: vault unilateral exit is ~1008 blocks (~a week). This desk swaps so you don’t sit that wait.</p>
@@ -188,68 +322,20 @@
       <h2>Desk stats</h2>
       <div id="stats" class="hint">loading…</div>
     </section>
-    <section>
-      <h2>Get a quote</h2>
-      <div class="row">
-        <div>
-          <label>Direction</label>
-          <select id="side">
-            <option value="in">I have bitcoin, I want Tachi coins</option>
-            <option value="out">I have Tachi coins, I want bitcoin</option>
-          </select>
-          <label>Amount (sats)</label>
-          <input id="amount" type="number" value="20000" min="10000" />
-          <label>Your Tachi key (in)</label>
-          <input id="tachiDest" placeholder="filled from identity" />
-          <label>Refund pubkey (in)</label>
-          <input id="refundPk" />
-          <label>Your bitcoin address (out)</label>
-          <input id="l1Dest" placeholder="filled from identity" />
-          <label>Deadline (out): when the desk must lock your bitcoin</label>
-          <select id="deadline">
-            <option value="0">Now</option>
-            <option value="6">Within 6 blocks (~1 hour)</option>
-            <option value="36">Within 36 blocks (~6 hours)</option>
-            <option value="144">Within 144 blocks (~1 day)</option>
-            <option value="432">Within 432 blocks (~3 days)</option>
-            <option value="1008">Within 1008 blocks (vault-exit pace)</option>
-          </select>
-          <label>Keep the price firm for</label>
-          <select id="ttl">
-            <option value="60">1 minute (cheapest)</option>
-            <option value="600" selected>10 minutes</option>
-            <option value="3600">1 hour</option>
-          </select>
-          <button id="btnQuote">Get quotes from every desk</button>
-        </div>
-        <div>
-          <div id="quoteBox" class="hint">Every desk that can fill sends a firm quote, cheapest first. Pick one; the others are released when you accept.</div>
-          <div id="curve" class="hint"></div>
-        </div>
-      </div>
-    </section>
-    <section>
-      <h2>Swap</h2>
-      <div class="btns">
-        <button id="btnOpen">Accept quote</button>
-        <button id="btnFund">Fund with faucet</button>
-        <button id="btnPayOut">Send my Tachi coins</button>
-        <button id="btnSync" class="ghost">Check if paid</button>
-        <button id="btnRefund" class="ghost">Refund / cancel</button>
-      </div>
-      <label>Faucet txid (only if the faucet needs your browser)</label>
-      <input id="fundTxid" placeholder="txid that paid the fund address" />
-      <p class="hint" id="swapHint"></p>
-      <div id="status"></div>
-    </section>
+    </div>
+
+    <div class="view" id="view-activity" hidden>
     <section>
       <h2>Recent swaps</h2>
       <div id="swaps">—</div>
     </section>
+    </div>
+
+    <div class="view" id="view-tools" hidden>
     <div class="grid2">
     <section>
       <h2>Split a big exit across desks</h2>
-      <p class="hint">A vault exit takes the whole deposit. Here any amount is split into legs, cheapest desk first, each its own swap. Uses the direction, amount and deadline above.</p>
+      <p class="hint">A vault exit takes the whole deposit. Here any amount is split into legs, cheapest desk first, each its own swap. Uses the direction, amount and deadline from the Swap tab.</p>
       <label>Largest leg per desk (sats, optional)</label>
       <input id="maxLeg" type="number" placeholder="desk limit" />
       <button id="btnPlan">Plan split</button>
@@ -277,6 +363,7 @@
         <div><div id="advBox" class="hint"></div></div>
       </div>
     </section>
+    </div>
     </div>
   </main>
   <footer><span>■</span> Built for Tachi</footer>
@@ -463,9 +550,9 @@
       if (s.status === "lp_settled" && s.side === "out")
         return "Desk has your Tachi coins and revealed the preimage. Claim pending — click Send my Tachi coins again to retry the claim (it never pays twice).";
       if (s.status === "claimed" && s.side === "in")
-        return "Done. You hold Tachi coins on the identity above.";
+        return "Done. You hold Tachi coins on your demo identity.";
       if (s.status === "claimed" && s.side === "out")
-        return "Done. The bitcoin is on your address above.";
+        return "Done. The bitcoin is on your demo identity’s address.";
       if (s.status === "expired")
         return "Expired: too close to the lock timeout to settle safely. If you paid a lock, click Refund / cancel after the timeout block.";
       if (s.status === "refunded")
@@ -475,8 +562,42 @@
       return "Status: " + (s.status || "?");
     }
 
+    // Guided flow: 1 amount → 2 choose a desk → 3 pay → 4 done. Step 4 reuses
+    // the step 3 panel; only the stepper and the buttons change.
+    function setStep(n) {
+      document.querySelectorAll("section.step").forEach(el => { el.hidden = Number(el.dataset.step) !== Math.min(n, 3); });
+      document.querySelectorAll("#stepper li").forEach(li => {
+        const k = Number(li.dataset.step);
+        li.className = k === n ? "on" : k < n ? "done" : "";
+      });
+    }
+    function showView(name) {
+      if (!$("view-" + name)) name = "swap";
+      document.querySelectorAll(".view").forEach(v => { v.hidden = v.id !== "view-" + name; });
+      document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === name));
+      if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
+    }
+    const ENDED = ["claimed", "refunded", "expired", "failed"];
+    // Only the actions that make sense for this swap right now.
+    function swapActions(s) {
+      const ended = ENDED.includes(s.status);
+      const fundable = s.side === "in" && s.status === "quoted" && !s.l1_lock_txid;
+      $("btnFund").hidden = !fundable;
+      $("fundTxidWrap").hidden = !(fundable && s.fund_address);
+      $("btnPayOut").hidden = !(s.side === "out" && (s.status === "quoted" || s.status === "lp_settled"));
+      $("btnSync").hidden = ended;
+      $("btnRefund").hidden = ended;
+      $("btnNew").hidden = !ended;
+      $("payStep").textContent = s.status === "claimed" ? "Step 04" : "Step 03";
+      $("payTitle").textContent = s.status === "claimed" ? "Swap complete"
+        : ended ? "Swap closed"
+        : s.side === "in" ? "Fund the lock" : "Send your Tachi coins";
+      setStep(s.status === "claimed" ? 4 : 3);
+    }
+
     function showSwap(s) {
       swap = s;
+      swapActions(s);
       // Kept per network like the identity, so a reload reopens this swap
       // instead of leaving Send with nothing to act on.
       try { localStorage.setItem(KEYS + ":swap", s.id); } catch {}
@@ -591,7 +712,8 @@
       $("swaps").querySelectorAll("a[data-swap]").forEach(a => a.onclick = async e => {
         e.preventDefault();
         try { showSwap(await j("/v1/swaps/" + a.dataset.swap)); } catch { return; }
-        $("status").scrollIntoView({ behavior: "smooth", block: "center" });
+        showView("swap");
+        window.scrollTo({ top: 0, behavior: "smooth" });
       });
     }
 
@@ -688,13 +810,38 @@
           headers: { "content-type": "application/json" },
           body: JSON.stringify(body),
         });
+        $("quoteErr").textContent = "";
+        $("openErr").textContent = "";
         showQuote(offers[0]);
+        setStep(2);
         await refreshBooks();
         refreshCurve();
       } catch (e) {
-        $("quoteBox").innerHTML = `<p class="warn">${e.message}</p>`;
+        $("quoteErr").innerHTML = `<span class="warn">${esc(e.message)}</span>`;
       }
     };
+
+    $("btnBack").onclick = () => setStep(1);
+
+    // Back to step 1 for another swap; live events for the old one stop
+    // pulling the page back to it.
+    $("btnNew").onclick = () => {
+      swap = null; quote = null; offers = [];
+      try { localStorage.removeItem(KEYS + ":swap"); } catch {}
+      $("status").innerHTML = "";
+      $("swapHint").textContent = "";
+      setStep(1);
+    };
+
+    document.querySelectorAll("button.choice").forEach(b => b.onclick = () => {
+      document.querySelectorAll("button.choice").forEach(c => c.classList.toggle("on", c === b));
+      $("side").value = b.dataset.side;
+      $("deadlineWrap").hidden = b.dataset.side !== "out";
+      refreshCurve();
+    });
+
+    document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => showView(b.dataset.view));
+    window.addEventListener("hashchange", () => showView(location.hash.slice(1)));
 
     $("btnOpen").onclick = async () => {
       if (!quote) return;
@@ -708,7 +855,7 @@
         refreshBooks();
         refreshSwaps();
       } catch (e) {
-        $("swapHint").innerHTML = "<span class='warn'>" + e.message + "</span>";
+        $("openErr").innerHTML = "<span class='warn'>" + esc(e.message) + "</span>";
       }
     };
 
@@ -970,9 +1117,15 @@
       let id = null;
       try { id = localStorage.getItem(KEYS + ":swap"); } catch {}
       if (!id) return;
-      try { showSwap(await j("/v1/swaps/" + id)); } catch {}
+      // Reopen a swap still in progress; a finished one starts the flow fresh.
+      try {
+        const s = await j("/v1/swaps/" + id);
+        if (!ENDED.includes(s.status)) showSwap(s);
+      } catch {}
     }
 
+    showView(location.hash.slice(1));
+    setStep(1);
     initNet().then(async () => {
       ensureKeys();
       // Meta first: it creates the Tachi SDK client that the restored swap's
