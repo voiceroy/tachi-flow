@@ -396,12 +396,14 @@
     // Tachi's SDK client for this network's node (from /v1/meta), so the page
     // reads balances, checks transactions and sends payments on Tachi itself
     // rather than taking this server's word for it.
-    let tachi = null, tachiUrl = "";
+    // Not named `tachi`: TAURUS Vault defines a non-configurable window.tachi,
+    // and a top-level `let tachi` would then fail to declare.
+    let tachiClient = null, tachiUrl = "";
 
     async function refreshBalance() {
-      if (!tachi || !keys) return;
+      if (!tachiClient || !keys) return;
       try {
-        const b = await tachi.getBalance(receiveTachi());
+        const b = await tachiClient.getBalance(receiveTachi());
         $("showBal").textContent = sats(b.balance_sat);
       } catch (e) {
         $("showBal").textContent = "unavailable (" + e.message.slice(0, 60) + ")";
@@ -411,11 +413,11 @@
     // What Tachi's node says about a transaction right now, via the SDK.
     async function checkOnTachi(kind, id) {
       if (kind === "tachi") {
-        const t = await tachi.getTransaction(id);
+        const t = await tachiClient.getTransaction(id);
         return "Tachi: " + (t.state || "found");
       }
       if (kind === "vtxo") {
-        const v = await tachi.getVtxo(id);
+        const v = await tachiClient.getVtxo(id);
         return "Tachi: VTXO " + (v.spent ? "exists (since spent)" : "exists");
       }
       // Tachi's bitcoind proxy refuses browser (CORS) requests, so bitcoin txs
@@ -473,7 +475,7 @@
       t.querySelector("button").onclick = () => t.remove();
       $("toasts").appendChild(t);
       setTimeout(() => t.remove(), 30000);
-      if (tachi) {
+      if (tachiClient) {
         const out = t.querySelector(".hint");
         out.textContent = kind === "btc" ? "Checking signet…" : "Checking with Tachi’s SDK…";
         checkOnTachi(kind, id)
@@ -692,7 +694,7 @@
         tachiUrl = m.tachi;
         // The constructor rejects a missing or malformed URL; the page then
         // just goes without the SDK checks.
-        try { tachi = new TachiSDK.TachiClient({ baseUrl: m.tachi, timeoutMs: 20000 }); } catch { tachi = null; }
+        try { tachiClient = new TachiSDK.TachiClient({ baseUrl: m.tachi, timeoutMs: 20000 }); } catch { tachiClient = null; }
       }
       refreshBalance();
       $("meta").textContent = m.bounty + " · " + m.network + " · " + m.tachi + " · block " + m.height +
