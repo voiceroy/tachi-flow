@@ -543,10 +543,8 @@
     async function connectWallet() {
       const out = $("walletHint");
       if (wallet) {
-        wallet = null;
-        try { localStorage.removeItem(KEYS + ":wallet"); } catch {}
+        setWallet(null);
         out.textContent = "";
-        fillDest();
         return;
       }
       if (!window.tachi || !window.tachi.isTachi) {
@@ -556,21 +554,59 @@
       out.textContent = "Approve the connection in TAURUS Vault…";
       try {
         await window.tachi.connect();
-        const info = await window.tachi.getAccountInfo();
-        const chain = net || metaNet;
-        if (chain && info.network !== chain)
-          throw new Error(`TAURUS Vault is on ${info.network}; switch it to ${chain} and connect again.`);
-        const pk = String(info.publicKeyHex || "").toLowerCase();
-        if (!/^(0[23])?[0-9a-f]{64}$/.test(pk) || !info.address) throw new Error("TAURUS Vault returned no usable key or address.");
-        wallet = { tachi: pk.length === 66 ? pk.slice(2) : pk, address: info.address, network: info.network };
-        try { localStorage.setItem(KEYS + ":wallet", JSON.stringify(wallet)); } catch {}
+        setWallet(walletFrom(await window.tachi.getAccountInfo()));
         out.textContent = "";
-        fillDest();
       } catch (e) {
         out.innerHTML = `<span class="warn">${esc(e.message || "Connection refused")}</span>`;
       }
     }
     $("btnWallet").onclick = connectWallet;
+
+    // Receiving key is publicKeyHex without its 02/03 prefix (x-only).
+    function walletFrom(info) {
+      const chain = net || metaNet;
+      if (chain && info.network !== chain)
+        throw new Error(`TAURUS Vault is on ${info.network}; switch it to ${chain} and connect again.`);
+      const pk = String(info.publicKeyHex || "").toLowerCase();
+      if (!/^(0[23])?[0-9a-f]{64}$/.test(pk) || !info.address) throw new Error("TAURUS Vault returned no usable key or address.");
+      return { tachi: pk.length === 66 ? pk.slice(2) : pk, address: info.address, network: info.network };
+    }
+
+    function setWallet(w) {
+      wallet = w;
+      try {
+        if (w) localStorage.setItem(KEYS + ":wallet", JSON.stringify(w));
+        else localStorage.removeItem(KEYS + ":wallet");
+      } catch {}
+      fillDest();
+    }
+
+    // The extension has no accountsChanged/networkChanged events yet, so the
+    // saved wallet is checked against the vault on every load. A connected,
+    // unlocked vault answers without a popup; a locked one asks to unlock.
+    async function recheckWallet() {
+      if (!wallet || !window.tachi || !window.tachi.isTachi) return;
+      const was = wallet;
+      const out = $("walletHint");
+      try {
+        const now = walletFrom(await window.tachi.getAccountInfo());
+        if (wallet !== was) return; // user disconnected or reconnected meanwhile
+        if (now.tachi !== was.tachi || now.address !== was.address) {
+          setWallet(now);
+          out.textContent = "Your TAURUS Vault account changed, so the receiving addresses were updated.";
+        }
+      } catch (e) {
+        if (wallet !== was) return;
+        if (e.code === "NOT_CONNECTED") {
+          setWallet(null);
+          out.textContent = "TAURUS Vault no longer has this site connected. Connect it again to receive to your wallet.";
+        } else if (/TAURUS Vault (is on|returned)/.test(e.message || "")) {
+          setWallet(null);
+          out.innerHTML = `<span class="warn">${esc(e.message)}</span>`;
+        }
+        // Anything else (unlock declined, timeout): keep the saved wallet.
+      }
+    }
 
     async function ensureKeys() {
       try { wallet = JSON.parse(localStorage.getItem(KEYS + ":wallet") || "null"); } catch { wallet = null; }
@@ -1186,7 +1222,7 @@
     showView(location.hash.slice(1));
     setStep(1);
     initNet().then(async () => {
-      ensureKeys();
+      ensureKeys().then(recheckWallet, () => {});
       // Meta first: it creates the Tachi SDK client that the restored swap's
       // notifications check with.
       await refreshMeta().catch(() => {});
